@@ -1,0 +1,103 @@
+rules_version = '2';
+// MG STUDENT — قواعد حماية Firestore بأقل صلاحيات
+// المعلم الوحيد: mohammadba1999142@gmail.com مع role "teacher" في users/{uid}.
+// هو وحده يضيف/يعدّل/يحذف الأنشطة، وينشئ حسابات التلاميذ، ويرى كل النتائج.
+// التلميذ يقرأ الأنشطة، ويكتب نتيجته هو فقط، ويقرأ نتائجه هو فقط.
+// لا تصعيد دور، ولا تعديل نتيجة بعد إرسالها.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function myDocExists() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function myDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isTeacher() {
+      return myDocExists()
+        && request.auth.token.email == "mohammadba1999142@gmail.com"
+        && myDoc().role == "teacher";
+    }
+    function isStudent() {
+      return myDocExists() && myDoc().role == "student";
+    }
+
+    match /users/{uid} {
+      // التلميذ يقرأ ملفه هو فقط، والمعلم وحده يقرأ/يسرد الجميع
+      allow get: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow list: if isTeacher();
+      // المعلم ينشئ ملفات التلاميذ فقط. والمعلم نفسه قد ينشئ ملفه مرة واحدة
+      // إن لم يوجد، لبريده هو فقط. لا أحد ينشئ معلماً آخر أو يصعّد دوره.
+      allow create: if
+        (isTeacher()
+          && request.resource.data.role == "student"
+          && request.resource.data.name is string
+          && request.resource.data.username is string
+          && request.resource.data.email is string)
+        || (signedIn() && request.auth.uid == uid
+          && request.auth.token.email == "mohammadba1999142@gmail.com"
+          && request.resource.data.role == "teacher"
+          && request.resource.data.email == "mohammadba1999142@gmail.com");
+      // التعديل للمعلم وحده، ولا يتحول أي حساب إلى معلم
+      allow update: if isTeacher()
+        && (request.resource.data.role == "student"
+            || (uid == request.auth.uid && request.resource.data.role == "teacher"));
+      allow delete: if isTeacher() && uid != request.auth.uid;
+    }
+
+    match /activities/{activityId} {
+      // المعلم والتلاميذ يقرؤون الأنشطة، والكتابة للمعلم وحده
+      allow get, list: if isTeacher() || isStudent();
+      allow create: if isTeacher()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.subject in ["arabic", "math"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable"]
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.question is string
+        && request.resource.data.points is number
+        && request.resource.data.points > 0
+        && request.resource.data.points <= 100;
+      allow update: if isTeacher()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.subject in ["arabic", "math"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable"]
+        && request.resource.data.title is string
+        && request.resource.data.question is string
+        && request.resource.data.points is number
+        && request.resource.data.points > 0
+        && request.resource.data.points <= 100;
+      allow delete: if isTeacher();
+    }
+
+    match /results/{resultId} {
+      // الخصوصية: التلميذ يرى نتائجه هو فقط، والمعلم يرى الجميع
+      allow get, list: if isTeacher()
+        || (isStudent() && resource.data.studentUid == request.auth.uid);
+      // التلميذ يكتب نتيجته هو فقط، بقيم معقولة ومحدودة
+      allow create: if isStudent()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.studentEmail == request.auth.token.email
+        && request.resource.data.subject in ["arabic", "math"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable"]
+        && request.resource.data.attempts is int
+        && request.resource.data.attempts >= 1
+        && request.resource.data.attempts <= 20
+        && request.resource.data.score is number
+        && request.resource.data.total is number
+        && request.resource.data.score >= 0
+        && request.resource.data.total > 0
+        && request.resource.data.total <= 100
+        && request.resource.data.score <= request.resource.data.total;
+      // لا تعديل بعد الإرسال، والحذف للمعلم وحده
+      allow update: if false;
+      allow delete: if isTeacher();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
