@@ -343,7 +343,7 @@ function checkedValue(name){
   return el?el.value:null;
 }
 
-/* ---------- صيغ الأنشطة السبع ---------- */
+/* ---------- صيغ الأنشطة الثمان ---------- */
 var ACTIVITY_TYPES=[
   {id:"choice",icon:"✅",name:"اختر الإجابة الصحيحة",hint:"سؤال وثلاثة اختيارات"},
   {id:"fill",icon:"✏️",name:"فراغات",hint:"يلمس التلميذ كلمة لملء الفراغ"},
@@ -351,7 +351,8 @@ var ACTIVITY_TYPES=[
   {id:"match",icon:"🔗",name:"توصيل",hint:"يصل كل عنصر بما يناسبه"},
   {id:"puzzle",icon:"🧩",name:"تركيب صورة",hint:"يركّب قطع الصورة باللمس"},
   {id:"word",icon:"🔤",name:"تحليل الكلمة وتركيبها",hint:"حروف الكلمة تحليلاً وتركيباً"},
-  {id:"syllable",icon:"🎵",name:"تحليل وتركيب المقاطع",hint:"مقاطع صوتية بالحركات"}
+  {id:"syllable",icon:"🎵",name:"تحليل وتركيب المقاطع",hint:"مقاطع صوتية بالحركات"},
+  {id:"listen",icon:"🎧",name:"استمع واختر",hint:"يسمع كلمة أو مقطعاً ثم يختار"}
 ];
 function typeName(id){
   var t=ACTIVITY_TYPES.filter(function(x){return x.id===id})[0];
@@ -361,6 +362,40 @@ function typeIcon(id){
   var t=ACTIVITY_TYPES.filter(function(x){return x.id===id})[0];
   return t?t.icon:"✅";
 }
+/* ---------- النطق الآلي لنشاط «استمع واختر» ---------- */
+function arabicVoice(){
+  if(!("speechSynthesis" in window))return null;
+  var voices=window.speechSynthesis.getVoices()||[];
+  return voices.filter(function(v){return /^ar([-_]|$)/i.test(v.lang||"")})[0]||null;
+}
+function speechWarningHTML(){
+  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))
+    return '<p class="speech-warning" role="alert">⚠️ هذا الجهاز لا يدعم النطق الآلي، جرّب جهازاً آخر لسماع النشاط.</p>';
+  var voices=window.speechSynthesis.getVoices()||[];
+  if(voices.length&&!arabicVoice())
+    return '<p class="speech-warning" role="alert">⚠️ لا يوجد صوت عربي في هذا الجهاز، قد لا يُنطق النص بصورة صحيحة. جرّب جهازاً فيه صوت عربي.</p>';
+  return "";
+}
+function speakArabic(text){
+  var spoken=String(text||"").trim();
+  if(!spoken)return false;
+  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
+    toast("هذا الجهاز لا يدعم النطق الآلي");return false;
+  }
+  window.speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(spoken);
+  var voice=arabicVoice();
+  if(voice)u.voice=voice;
+  u.lang=voice?voice.lang:"ar-SA";
+  u.rate=0.82;u.pitch=1;
+  window.speechSynthesis.speak(u);
+  return true;
+}
+function stopSpeaking(){
+  if("speechSynthesis" in window)window.speechSynthesis.cancel();
+}
+if("speechSynthesis" in window&&window.speechSynthesis.addEventListener)
+  window.speechSynthesis.addEventListener("voiceschanged",function(){renderAll()});
 /* صور تركيب مدمجة في الصفحة (رسوم SVG بلا نص)، يختار المعلم منها */
 var PUZZLE_IMAGES=[
   {id:"garden",name:"الحديقة",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#b3e5fc"/><circle cx="56" cy="52" r="34" fill="#ffca28"/><g stroke="#ff9800" stroke-width="7" stroke-linecap="round"><line x1="56" y1="2" x2="56" y2="12"/><line x1="8" y1="52" x2="18" y2="52"/><line x1="22" y1="18" x2="30" y2="26"/><line x1="90" y1="18" x2="82" y2="26"/></g><ellipse cx="300" cy="52" rx="52" ry="24" fill="#ffffff"/><ellipse cx="338" cy="42" rx="36" ry="20" fill="#ffffff"/><path d="M0 210 Q110 160 220 205 T400 195 V300 H0 Z" fill="#66bb6a"/><rect x="150" y="150" width="110" height="92" fill="#fff3e0"/><polygon points="138,152 205,102 272,152" fill="#e53935"/><rect x="188" y="192" width="34" height="50" fill="#6d4c41"/><rect x="162" y="166" width="26" height="26" fill="#4fc3f7"/><rect x="224" y="166" width="26" height="26" fill="#4fc3f7"/><rect x="316" y="168" width="16" height="62" fill="#6d4c41"/><circle cx="324" cy="138" r="44" fill="#2e7d32"/><circle cx="300" cy="158" r="28" fill="#43a047"/><circle cx="348" cy="158" r="28" fill="#43a047"/><circle cx="316" cy="128" r="7" fill="#e53935"/><circle cx="340" cy="148" r="7" fill="#e53935"/><g><circle cx="52" cy="252" r="10" fill="#ec407a"/><circle cx="92" cy="268" r="10" fill="#ab47bc"/><circle cx="120" cy="246" r="10" fill="#ffa726"/><circle cx="300" cy="262" r="10" fill="#ec407a"/><circle cx="352" cy="248" r="10" fill="#ffa726"/></g></svg>'},
@@ -494,6 +529,8 @@ function answerSummary(a){
       +positionalLetters(a.word).join(" + ");
     case "syllable": return (a.mode==="analyze"?"تحليل":"تركيب")+" مقاطع: "+a.word+" = "
       +syllableDisplayUnits(a).join(" / ");
+    case "listen": return "المسموع: "+(a.spoken||"")+" — الإجابة الصحيحة: "
+      +(a.options?a.options[a.correct]:"");
     default: return "الإجابة الصحيحة: "+(a.options?optionDisplay(a,a.options[a.correct]):"");
   }
 }
@@ -501,6 +538,7 @@ function promptOf(a){
   if(a.type==="word")return a.mode==="analyze"
     ?"حلّل الكلمة إلى حروفها: المس الحروف بالترتيب"
     :"ركّب كلمة من الحروف: المس الحروف بالترتيب الصحيح";
+  if(a.type==="listen")return a.question||"استمع جيداً ثم اختر الإجابة الصحيحة";
   if(a.type==="syllable")return a.mode==="analyze"
     ?"حلّل الكلمة إلى مقاطع صوتية: المس المقاطع بالترتيب"
     :"ركّب كلمة من المقاطع: المس المقاطع بالترتيب الصحيح";
@@ -523,6 +561,20 @@ function modePillsHTML(analyzeLabel,composeLabel){
     +'<div class="mode-pills" role="radiogroup" aria-label="نوع التمرين">'
     +'<label class="subj-pill ar"><input type="radio" name="fMode" value="analyze" checked>'+analyzeLabel+'</label>'
     +'<label class="subj-pill ma"><input type="radio" name="fMode" value="compose">'+composeLabel+'</label></div>';
+}
+function listenFieldsHTML(){
+  var rows="";
+  for(var i=0;i<3;i++){
+    rows+='<div class="opt-row"><span class="opt-num">'+["١","٢","٣"][i]+'</span>'
+      +'<input type="text" class="ruqaa-input" id="fOpt'+(i+1)+'" placeholder="الاختيار '+["الأول","الثاني","الثالث"][i]+' — مثال: '+["سمكة","شمس","مدرسة"][i]+'" aria-label="الاختيار '+["الأول","الثاني","الثالث"][i]+'" required>'
+      +'<label class="correct-toggle"><input type="radio" name="fCorrect" value="'+i+'" aria-label="الاختيار '+["الأول","الثاني","الثالث"][i]+' هو الإجابة الصحيحة"'+(i===0?" checked":"")+'> هي الصحيحة ✓</label></div>';
+  }
+  return '<label class="f"><span>النص الذي سيُسمع (كلمة أو مقطع، واكتب الحركات لنطق أوضح)</span>'
+    +'<input type="text" class="ruqaa-input" id="fSpoken" placeholder="مثال: سَمَكَة — أو: ما" required></label>'
+    +'<button type="button" class="btn green listen-test" id="listenTestBtn">🔊 اسمع النطق الآن قبل الحفظ</button>'
+    +speechWarningHTML()
+    +'<p class="field-hint">لن يرى التلميذ هذا النص مكتوباً، سيسمعه فقط. واجعل عنوان النشاط عاماً مثل «استمع واختر ١» حتى لا يكشف الإجابة.</p>'
+    +rows;
 }
 function renderTypePills(){
   $("typePills").innerHTML=ACTIVITY_TYPES.map(function(t,i){
@@ -575,6 +627,8 @@ function renderTypeFields(){
       +'<label class="f"><span>حروف إضافية للتشتيت (اختياري، مفصولة بمسافة)</span>'
       +'<input type="text" class="ruqaa-input" id="fExtra" placeholder="مثال: ب ر"></label>'
       +'<p class="field-hint">تحليلاً وتركيباً تظهر بطاقة كل حرف بشكله كما هو داخل الكلمة تماماً (مدرسة = مـ + ـد + ر + سـ + ـة)، ويلمسها التلميذ بالترتيب فتتصل في التركيب وتكوّن الكلمة.</p>';
+  }else if(type==="listen"){
+    box.innerHTML=listenFieldsHTML();
   }else if(type==="syllable"){
     box.innerHTML=modePillsHTML("🔍 تحليل الكلمة إلى مقاطع","🧱 تركيب كلمة من المقاطع")
       +'<label class="f"><span>الكلمة</span>'
@@ -583,6 +637,11 @@ function renderTypeFields(){
       +'<input type="text" class="ruqaa-input" id="fSyllables" placeholder="مثال: سَ / مَ / كَة — أو: مَدْ / رَ / سَة" required></label>'
       +'<p class="field-hint">اكتب الحركات على المقاطع كما في المنهاج، وستظهر كل بطاقة مقطع بحروفه بأشكالها داخل الكلمة (سمكة = سَـ / ـمَـ / ـكَة، ومدرسة = مَدْ / رَ / سَة)، مبعثرة عند التلميذ ليلمسها بالترتيب.</p>';
   }
+  var testBtn=$("listenTestBtn");
+  if(testBtn)testBtn.addEventListener("click",function(){
+    if(!fieldVal("fSpoken")){toast("اكتب النص الذي سيُسمع أولاً");return}
+    speakArabic(fieldVal("fSpoken"));
+  });
   updatePreview();
 }
 function fieldVal(id){var el=$(id);return el?el.value.trim():""}
@@ -591,7 +650,13 @@ function collectActivity(silent){
   var type=currentType();
   var a={type:type,title:fieldVal("aTitle"),subject:checkedValue("aSubject")||"arabic",
     points:Math.max(1,+$("aPoints").value||10)};
-  if(type==="choice"||type==="fill"){
+  if(type==="listen"){
+    a.spoken=fieldVal("fSpoken");
+    a.question="استمع جيداً ثم اختر الإجابة الصحيحة";
+    a.options=[fieldVal("fOpt1"),fieldVal("fOpt2"),fieldVal("fOpt3")];
+    a.correct=+(checkedValue("fCorrect")||0);
+    if(!a.spoken||a.options.some(function(o){return !o}))return fail("اكتب النص الذي سيُسمع والاختيارات الثلاثة");
+  }else if(type==="choice"||type==="fill"){
     a.question=fieldVal("fQuestion");
     a.options=[fieldVal("fOpt1"),fieldVal("fOpt2"),fieldVal("fOpt3")];
     a.correct=+(checkedValue("fCorrect")||0);
@@ -631,7 +696,12 @@ function updatePreview(){
   var head='<h4>👀 معاينة كما سيراها التلميذ — '+typeIcon(currentType())+' '+typeName(currentType())+'</h4>';
   if(!a){box.innerHTML=head+'<p class="field-hint" style="margin:0">املأ الحقول في الأعلى وستظهر المعاينة هنا.</p>';return}
   var body="";
-  if(a.type==="choice")body='<div class="pv-q">'+esc(a.question)+'</div>'
+  if(a.type==="listen")body='<div class="pv-q">'+esc(a.question)+'</div>'
+    +'<div class="listen-wrap"><button type="button" class="listen-speaker" data-preview-listen aria-label="اسمع النطق">🔊</button>'
+    +'<p class="moves-note">اضغط السماعة واستمع، ويمكنك إعادة السماع كما تشاء</p></div>'
+    +speechWarningHTML()
+    +chipsHTML(a.options);
+  else if(a.type==="choice")body='<div class="pv-q">'+esc(a.question)+'</div>'
     +chipsHTML(a.options.map(function(o){return optionDisplay(a,o)}));
   else if(a.type==="fill")body='<div class="pv-q">'+esc(a.question).replace("___",'<span class="blank">؟</span>')+'</div>'
     +chipsHTML(a.options.map(function(o){return optionDisplay(a,o)}));
@@ -649,6 +719,8 @@ function updatePreview(){
     +(a.mode==="analyze"?'<div class="pv-q">'+esc(a.word)+'</div>':"")
     +chipsHTML(shuffled(syllableDisplayUnits(a)));
   box.innerHTML=head+body;
+  var pvBtn=box.querySelector("[data-preview-listen]");
+  if(pvBtn)pvBtn.addEventListener("click",function(){speakArabic(a.spoken)});
 }
 
 var editingId=null;
@@ -659,7 +731,11 @@ function loadActivityIntoForm(a){
   setRadio("aType",a.type||"choice");
   renderTypeFields();
   setField("aTitle",a.title);setRadio("aSubject",a.subject);setField("aPoints",a.points);
-  if(a.type==="choice"||a.type==="fill"){
+  if(a.type==="listen"){
+    setField("fSpoken",a.spoken);
+    setField("fOpt1",a.options[0]);setField("fOpt2",a.options[1]);setField("fOpt3",a.options[2]);
+    setRadio("fCorrect",a.correct);
+  }else if(a.type==="choice"||a.type==="fill"){
     setField("fQuestion",a.question);
     setField("fOpt1",a.options[0]);setField("fOpt2",a.options[1]);setField("fOpt3",a.options[2]);
     setRadio("fCorrect",a.correct);
@@ -895,7 +971,7 @@ function startQuiz(activityId){
   var a=activityById(activityId);if(!a)return;
   var q={activityId:activityId,mistakes:0,done:false,wrong:[],picked:[],tray:[],
     sel:null,matched:{},fillChoice:null,pieces:[],moves:0,
-    mood:"idle",message:pick(PRAISE_IDLE)};
+    mood:"idle",message:a.type==="listen"?"اضغط السماعة واستمع جيداً 🎧":pick(PRAISE_IDLE)};
   if(a.type==="order"||a.type==="word"||a.type==="syllable"){
     var units=targetUnits(a).map(function(label,i){return {label:label,key:i}});
     if(a.type==="word"&&a.extra)units=units.concat(a.extra.map(function(label,i){return {label:label,key:-1-i}}));
@@ -912,6 +988,7 @@ function startQuiz(activityId){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function closeQuiz(){
+  stopSpeaking();
   state.quiz=null;
   renderAll();
   window.scrollTo({top:0,behavior:"smooth"});
@@ -919,6 +996,7 @@ function closeQuiz(){
 function finishQuiz(){
   var st=currentStudent(),q=state.quiz,a=activityById(q&&q.activityId);
   if(!st||!q||q.done||!a)return;
+  stopSpeaking();
   q.done=true;q.mood="celebrate";
   q.message=pick(q.mistakes===0?PRAISE_FIRST:PRAISE_RETRY);
   var score=q.mistakes===0?a.points:q.mistakes<=2?Math.ceil(a.points*2/3):Math.max(1,Math.round(a.points/3));
@@ -958,6 +1036,19 @@ function toolsHTML(checkLabel,checkReady){
     +'</div>';
 }
 function quizBodyHTML(a,q){
+  if(a.type==="listen"){
+    return '<div class="q">'+esc(promptOf(a))+'</div>'
+      +'<div class="listen-wrap"><button class="listen-speaker" data-listen-speak aria-label="اسمع النطق">🔊</button>'
+      +'<p class="moves-note">اضغط السماعة واستمع، ويمكنك إعادة السماع كما تشاء</p></div>'
+      +speechWarningHTML()
+      +'<div class="options">'
+      +a.options.map(function(o,i){
+        var cls="opt";
+        if(q.done&&i===a.correct)cls+=" correct";
+        else if(q.wrong.indexOf(i)!==-1)cls+=" wrong";
+        return '<button class="'+cls+'" data-opt="'+i+'"'+(q.done||q.wrong.indexOf(i)!==-1?" disabled":"")+'>'+esc(o)+'</button>';
+      }).join("")+'</div>';
+  }
   if(a.type==="choice"){
     return '<div class="q">'+esc(a.question)+'</div><div class="options">'
       +a.options.map(function(o,i){
@@ -1066,11 +1157,15 @@ function renderQuiz(){
   box.querySelectorAll("[data-quiz-back]").forEach(function(b){
     b.addEventListener("click",closeQuiz);
   });
+  box.querySelectorAll("[data-listen-speak]").forEach(function(b){
+    b.addEventListener("click",function(){speakArabic(a.spoken)});
+  });
   box.querySelectorAll("[data-opt]").forEach(function(b){
     b.addEventListener("click",function(){
       var i=+b.getAttribute("data-opt");
       if(i===a.correct)finishQuiz();
-      else{q.wrong.push(i);wrongTry()}
+      else{q.wrong.push(i);wrongTry();
+        if(a.type==="listen"){q.message="قريب! اضغط السماعة واستمع مرة أخرى 🎧";renderQuiz()}}
     });
   });
   box.querySelectorAll("[data-fill]").forEach(function(b){

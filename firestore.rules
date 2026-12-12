@@ -52,7 +52,7 @@ service cloud.firestore {
       allow create: if isTeacher()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.subject in ["arabic", "math"]
-        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen"]
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 200
@@ -63,7 +63,7 @@ service cloud.firestore {
       allow update: if isTeacher()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.subject in ["arabic", "math"]
-        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen"]
         && request.resource.data.title is string
         && request.resource.data.question is string
         && request.resource.data.points is number
@@ -81,7 +81,7 @@ service cloud.firestore {
         && request.resource.data.studentUid == request.auth.uid
         && request.resource.data.studentEmail == request.auth.token.email
         && request.resource.data.subject in ["arabic", "math"]
-        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen"]
         && request.resource.data.attempts is int
         && request.resource.data.attempts >= 1
         && request.resource.data.attempts <= 20
