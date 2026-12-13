@@ -23,6 +23,79 @@ service cloud.firestore {
       return myDocExists() && myDoc().role == "student";
     }
 
+    // صيغ الرياضيات الخمس: مادتها الرياضيات حتماً، وحقولها أعداد صحيحة
+    // ضمن حدود الصف الأول فقط، واختياراتها متسقة مع جوابها الصحيح.
+    function intBetween(v, lo, hi) { return v is int && v >= lo && v <= hi; }
+    function validMathActivity(d) {
+      return
+        (d.type == "math-op"
+          && d.subject == "math"
+          && d.operation in ["add", "subtract"]
+          && intBetween(d.num1, 0, 100)
+          && intBetween(d.num2, 0, 100)
+          && (d.operation == "add" || d.num1 >= d.num2)
+          && d.options is list && d.options.size() == 3
+          && intBetween(d.options[0], 0, 200)
+          && intBetween(d.options[1], 0, 200)
+          && intBetween(d.options[2], 0, 200)
+          && d.options[0] != d.options[1]
+          && d.options[0] != d.options[2]
+          && d.options[1] != d.options[2]
+          && intBetween(d.correct, 0, 2)
+          && d.options[d.correct]
+             == (d.operation == "add" ? d.num1 + d.num2 : d.num1 - d.num2))
+        || (d.type == "math-compare"
+          && d.subject == "math"
+          && d.mode in ["bigger", "smaller"]
+          && d.numbers is list && d.numbers.size() == 3
+          && intBetween(d.numbers[0], 0, 100)
+          && intBetween(d.numbers[1], 0, 100)
+          && intBetween(d.numbers[2], 0, 100)
+          && d.numbers[0] != d.numbers[1]
+          && d.numbers[0] != d.numbers[2]
+          && d.numbers[1] != d.numbers[2]
+          && intBetween(d.correct, 0, 2)
+          && (d.mode == "smaller"
+              ? d.numbers[d.correct] < d.numbers[(d.correct + 1) % 3]
+                && d.numbers[d.correct] < d.numbers[(d.correct + 2) % 3]
+              : d.numbers[d.correct] > d.numbers[(d.correct + 1) % 3]
+                && d.numbers[d.correct] > d.numbers[(d.correct + 2) % 3]))
+        || (d.type == "math-sort"
+          && d.subject == "math"
+          && d.direction in ["asc", "desc"]
+          && d.numbers is list
+          && d.numbers.size() >= 4 && d.numbers.size() <= 5
+          && intBetween(d.numbers[0], 0, 100)
+          && intBetween(d.numbers[1], 0, 100)
+          && intBetween(d.numbers[2], 0, 100)
+          && intBetween(d.numbers[3], 0, 100)
+          && (d.numbers.size() == 4 || intBetween(d.numbers[4], 0, 100))
+          && d.numbers[0] != d.numbers[1] && d.numbers[0] != d.numbers[2]
+          && d.numbers[0] != d.numbers[3] && d.numbers[1] != d.numbers[2]
+          && d.numbers[1] != d.numbers[3] && d.numbers[2] != d.numbers[3]
+          && (d.numbers.size() == 4
+              || (d.numbers[4] != d.numbers[0] && d.numbers[4] != d.numbers[1]
+                  && d.numbers[4] != d.numbers[2] && d.numbers[4] != d.numbers[3])))
+        || (d.type == "math-count"
+          && d.subject == "math"
+          && d.item in ["apple", "star", "flower", "ball", "fish", "butterfly"]
+          && intBetween(d.count, 1, 20)
+          && d.options is list && d.options.size() == 3
+          && intBetween(d.options[0], 1, 25)
+          && intBetween(d.options[1], 1, 25)
+          && intBetween(d.options[2], 1, 25)
+          && d.options[0] != d.options[1]
+          && d.options[0] != d.options[2]
+          && d.options[1] != d.options[2]
+          && intBetween(d.correct, 0, 2)
+          && d.options[d.correct] == d.count)
+        || (d.type == "math-add"
+          && d.subject == "math"
+          && d.item in ["apple", "star", "flower", "ball", "fish", "butterfly"]
+          && intBetween(d.target, 1, 20))
+        || !(d.type in ["math-op", "math-compare", "math-sort", "math-count", "math-add"]);
+    }
+
     match /users/{uid} {
       // التلميذ يقرأ ملفه هو فقط، والمعلم وحده يقرأ/يسرد الجميع
       allow get: if isTeacher() || (signedIn() && request.auth.uid == uid);
@@ -52,23 +125,27 @@ service cloud.firestore {
       allow create: if isTeacher()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.subject in ["arabic", "math"]
-        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen",
+          "math-op", "math-compare", "math-sort", "math-count", "math-add"]
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 200
         && request.resource.data.question is string
         && request.resource.data.points is number
         && request.resource.data.points > 0
-        && request.resource.data.points <= 100;
+        && request.resource.data.points <= 100
+        && validMathActivity(request.resource.data);
       allow update: if isTeacher()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.subject in ["arabic", "math"]
-        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen",
+          "math-op", "math-compare", "math-sort", "math-count", "math-add"]
         && request.resource.data.title is string
         && request.resource.data.question is string
         && request.resource.data.points is number
         && request.resource.data.points > 0
-        && request.resource.data.points <= 100;
+        && request.resource.data.points <= 100
+        && validMathActivity(request.resource.data);
       allow delete: if isTeacher();
     }
 
@@ -81,7 +158,8 @@ service cloud.firestore {
         && request.resource.data.studentUid == request.auth.uid
         && request.resource.data.studentEmail == request.auth.token.email
         && request.resource.data.subject in ["arabic", "math"]
-        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen"]
+        && request.resource.data.type in ["choice", "fill", "order", "match", "puzzle", "word", "syllable", "listen",
+          "math-op", "math-compare", "math-sort", "math-count", "math-add"]
         && request.resource.data.attempts is int
         && request.resource.data.attempts >= 1
         && request.resource.data.attempts <= 20

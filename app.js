@@ -24,6 +24,22 @@ var state = {
 };
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+/* الأرقام تظهر دائماً بالعربية المشرقية ٠١٢٣٤٥٦٧٨٩، والخط الهجين المعتمد
+   يرسمها بأسلوب الرقعة. رموز الدخول وأسماء المستخدمين وحدها تبقى كما هي */
+var AR_DIGITS="٠١٢٣٤٥٦٧٨٩";
+function arNum(v){return String(v).replace(/[0-9]/g,function(d){return AR_DIGITS[+d]})}
+function escAr(v){return esc(arNum(v))}
+/* حقول المعلم تقبل الأرقام العربية أو الغربية على حد سواء */
+function parseArInt(text){
+  var t=String(text==null?"":text).trim()
+    .replace(/[٠-٩]/g,function(d){return AR_DIGITS.indexOf(d)})
+    .replace(/[۰-۹]/g,function(d){return "۰۱۲۳۴۵۶۷۸۹".indexOf(d)});
+  return /^\d+$/.test(t)?parseInt(t,10):NaN;
+}
+function toArDigitsInInput(el){
+  var v=el.value.replace(/[0-9]/g,function(d){return AR_DIGITS[+d]});
+  if(v!==el.value)el.value=v;
+}
 function studentById(id){return state.students.filter(function(s){return s.uid===id})[0]}
 function activityById(id){return state.activities.filter(function(a){return a.id===id})[0]}
 function subjName(s){return s==="arabic"?"اللغة العربية":"الرياضيات"}
@@ -208,28 +224,28 @@ document.querySelectorAll("[data-ttab]").forEach(function(btn){
   btn.addEventListener("click",function(){showTeacherTab(btn.getAttribute("data-ttab"))});
 });
 function renderStats(){
-  $("stStudents").textContent=state.students.length;
-  $("stActivities").textContent=state.activities.length;
-  $("stResults").textContent=state.results.length;
+  $("stStudents").textContent=arNum(state.students.length);
+  $("stActivities").textContent=arNum(state.activities.length);
+  $("stResults").textContent=arNum(state.results.length);
   if(state.results.length){
     var pct=state.results.reduce(function(a,r){return a+(r.total?r.score/r.total:0)},0)/state.results.length*100;
-    $("stAvg").textContent=Math.round(pct)+"٪";
+    $("stAvg").textContent=arNum(Math.round(pct))+"٪";
   } else $("stAvg").textContent="—";
 }
 function activityCard(a){
   return '<div class="acard"><div class="card-top">'
     +'<span class="badge '+(a.subject==="arabic"?"ar":"ma")+'">'+subjName(a.subject)+'</span>'
     +'<span class="badge type">'+typeIcon(a.type)+' '+typeName(a.type)+'</span>'
-    +'<span class="badge pts">'+a.points+' درجات</span></div>'
-    +'<h3>'+esc(a.title)+'</h3>'
-    +'<div class="q-box"><p class="q-text">'+esc(promptOf(a))+((a.type==="word"||a.type==="syllable")?' — '+esc(a.word):"")+'</p></div>'
-    +'<div class="card-foot"><span class="answer"><b class="ruqaa-inline">'+esc(answerSummary(a))+'</b></span>'
+    +'<span class="badge pts">'+arNum(a.points)+' درجات</span></div>'
+    +'<h3>'+escAr(a.title)+'</h3>'
+    +'<div class="q-box"><p class="q-text">'+escAr(promptOf(a))+((a.type==="word"||a.type==="syllable")?' — '+esc(a.word):"")+'</p></div>'
+    +'<div class="card-foot"><span class="answer"><b class="ruqaa-inline">'+escAr(answerSummary(a))+'</b></span>'
     +'<span style="display:inline-flex;gap:8px"><button class="del" style="color:var(--blue-dark)" data-edit-activity="'+a.id+'">✏️ تعديل</button>'
     +'<button class="del" data-del-activity="'+a.id+'">حذف</button></span></div></div>';
 }
 function renderActivityCards(){
   var box=$("activityCards");
-  $("activityCount").textContent=state.activities.length+" نشاط";
+  $("activityCount").textContent=arNum(state.activities.length)+" نشاط";
   if(!state.activities.length){
     box.innerHTML='<div class="empty">لا توجد أنشطة بعد. أضف أول نشاط من النموذج في الأعلى.</div>';return;
   }
@@ -238,7 +254,7 @@ function renderActivityCards(){
     var list=state.activities.filter(function(a){return a.subject===subj});
     if(!list.length)return "";
     return '<div class="group-head"><span class="badge '+(subj==="arabic"?"ar":"ma")+'">'+subjName(subj)+'</span>'
-      +'<h4>'+list.length+' نشاط</h4><span class="line"></span></div>'
+      +'<h4>'+arNum(list.length)+' نشاط</h4><span class="line"></span></div>'
       +'<div class="cards">'+list.map(activityCard).join("")+'</div>';
   }).join("");
   box.querySelectorAll("[data-del-activity]").forEach(function(b){
@@ -261,7 +277,7 @@ function renderActivityCards(){
   });
 }
 function renderStudentCards(){
-  $("studentCount").textContent=state.students.length+" تلميذ";
+  $("studentCount").textContent=arNum(state.students.length)+" تلميذ";
   if(!state.students.length){
     $("studentCards").innerHTML='<div class="empty">لا حسابات تلاميذ بعد. أنشئ أول حساب من النموذج في الأعلى.</div>';
     return;
@@ -291,12 +307,12 @@ function resultRow(r,showName){
   var pct=r.total?Math.round(r.score/r.total*100):0;
   /* المعلم يرى العلامة الرقمية، والتلميذ يرى نجومه فقط */
   var scorePart=showName
-    ?'<span class="score">'+r.score+' / '+r.total+'</span>'
+    ?'<span class="score">'+arNum(r.score)+' / '+arNum(r.total)+'</span>'
      +'<div class="bar"><i style="width:'+pct+'%"></i></div>'
     :starsHTML(starsEarned(r.score,r.total));
   return '<div class="result'+(showName?"":" no-bar")+'"><span class="badge '+(subj==="arabic"?"ar":"ma")+'">'+subjName(subj)+'</span>'
-    +'<div class="r-main"><div class="who">'+(showName?esc(r.studentName||"")+" — ":"")+'<span class="ruqaa-inline">'+esc(title)+'</span></div>'
-    +'<div class="what">'+esc(formatWhen(r))+(showName&&r.type?' · '+typeIcon(r.type)+' '+typeName(r.type)+' · المحاولات: '+(r.attempts||1):"")+'</div></div>'
+    +'<div class="r-main"><div class="who">'+(showName?esc(r.studentName||"")+" — ":"")+'<span class="ruqaa-inline">'+escAr(title)+'</span></div>'
+    +'<div class="what">'+escAr(formatWhen(r))+(showName&&r.type?' · '+typeIcon(r.type)+' '+typeName(r.type)+' · المحاولات: '+arNum(r.attempts||1):"")+'</div></div>'
     +scorePart
     +(showName?'<button class="del" data-del-result="'+r.id+'" style="grid-area:score;justify-self:end;margin-top:34px">حذف</button>':"")
     +'</div>';
@@ -309,7 +325,7 @@ function renderResults(){
     return true;
   });
   $("resultsCount").textContent=list.length
-    ? "عرض "+list.length+" من "+state.results.length+" نتيجة"
+    ? "عرض "+arNum(list.length)+" من "+arNum(state.results.length)+" نتيجة"
     : "";
   $("resultList").innerHTML=list.length?list.map(function(r){return resultRow(r,true)}).join("")
     :'<div class="empty">لا توجد نتائج مطابقة.</div>';
@@ -343,7 +359,7 @@ function checkedValue(name){
   return el?el.value:null;
 }
 
-/* ---------- صيغ الأنشطة الثمان ---------- */
+/* ---------- صيغ الأنشطة: ثمان عامة وخمس رياضيات ---------- */
 var ACTIVITY_TYPES=[
   {id:"choice",icon:"✅",name:"اختر الإجابة الصحيحة",hint:"سؤال وثلاثة اختيارات"},
   {id:"fill",icon:"✏️",name:"فراغات",hint:"يلمس التلميذ كلمة لملء الفراغ"},
@@ -352,8 +368,54 @@ var ACTIVITY_TYPES=[
   {id:"puzzle",icon:"🧩",name:"تركيب صورة",hint:"يركّب قطع الصورة باللمس"},
   {id:"word",icon:"🔤",name:"تحليل الكلمة وتركيبها",hint:"حروف الكلمة تحليلاً وتركيباً"},
   {id:"syllable",icon:"🎵",name:"تحليل وتركيب المقاطع",hint:"مقاطع صوتية بالحركات"},
-  {id:"listen",icon:"🎧",name:"استمع واختر",hint:"يسمع كلمة أو مقطعاً ثم يختار"}
+  {id:"listen",icon:"🎧",name:"استمع واختر",hint:"يسمع كلمة أو مقطعاً ثم يختار"},
+  {id:"math-op",icon:"➕",name:"جمع وطرح",hint:"عملية حسابية وثلاثة اختيارات"},
+  {id:"math-compare",icon:"⚖️",name:"الأكبر والأصغر",hint:"يختار العدد الأكبر أو الأصغر"},
+  {id:"math-sort",icon:"🪜",name:"ترتيب الأعداد",hint:"تصاعدي أو تنازلي باللمس"},
+  {id:"math-count",icon:"🍎",name:"عدّ العناصر",hint:"يعدّ العناصر ويختار العدد"},
+  {id:"math-add",icon:"⭐",name:"أضف حسب العدد",hint:"يضيف عناصر حتى يبلغ العدد"}
 ];
+var MATH_TYPE_IDS=["math-op","math-compare","math-sort","math-count","math-add"];
+function isMathType(id){return MATH_TYPE_IDS.indexOf(id)!==-1}
+/* عناصر العدّ والإضافة الجاهزة */
+var MATH_ITEMS=[
+  {id:"apple",icon:"🍎",name:"تفاحة"},{id:"star",icon:"⭐",name:"نجمة"},
+  {id:"flower",icon:"🌸",name:"وردة"},{id:"ball",icon:"⚽",name:"كرة"},
+  {id:"fish",icon:"🐟",name:"سمكة"},{id:"butterfly",icon:"🦋",name:"فراشة"}
+];
+function mathItem(id){
+  return MATH_ITEMS.filter(function(x){return x.id===id})[0]||MATH_ITEMS[0];
+}
+function mathItemIcon(id){return mathItem(id).icon}
+/* بديلان قريبان من الجواب الصحيح دون تكرار ودون ما دون الحد الأدنى */
+function nearDistractors(answer,min){
+  var out=[];
+  [answer+1,answer-1,answer+2,answer-2,answer+3,answer+10].forEach(function(v){
+    if(out.length<2&&v>=min&&v!==answer&&out.indexOf(v)===-1)out.push(v);
+  });
+  return out;
+}
+/* اختيارات ثلاثية موضع الصحيحة فيها يدور بحسب الأرقام حتى لا يكون ثابتاً */
+function mathOptions(answer,manual,min,seed){
+  var ds=manual&&manual.length===2?manual:nearDistractors(answer,min);
+  var opts=[answer,ds[0],ds[1]];
+  var rot=((seed%3)+3)%3;
+  opts=opts.slice(rot).concat(opts.slice(0,rot));
+  return {options:opts,correct:opts.indexOf(answer)};
+}
+function sortedMathNumbers(a){
+  return (a.numbers||[]).slice().sort(function(x,y){
+    return a.direction==="desc"?y-x:x-y;
+  });
+}
+function opSymbol(a){return a.operation==="subtract"?"−":"+"}
+function opAnswer(a){return a.operation==="subtract"?a.num1-a.num2:a.num1+a.num2}
+function opText(a){return arNum(a.num1)+" "+opSymbol(a)+" "+arNum(a.num2)+" = ؟"}
+function itemsHTML(itemId,count){
+  var out='<div class="count-items" aria-label="عناصر للعدّ">';
+  for(var i=0;i<count;i++)out+='<span aria-hidden="true">'+mathItemIcon(itemId)+'</span>';
+  return out+'</div>';
+}
 function typeName(id){
   var t=ACTIVITY_TYPES.filter(function(x){return x.id===id})[0];
   return t?t.name:"اختر الإجابة الصحيحة";
@@ -524,7 +586,14 @@ function answerSummary(a){
     case "order": return "الترتيب الصحيح: "+orderDisplayItems(a.items).join(" ← ");
     case "match": return "التوصيل: "+(a.pairs||[]).map(function(p){
       var d=matchPairDisplay(p);return d[0]+" = "+d[1]}).join("، ");
-    case "puzzle": return "صورة «"+puzzleImage(a.image).name+"» — "+a.grid+"×"+a.grid+" قطع";
+    case "puzzle": return "صورة «"+puzzleImage(a.image).name+"» — "+arNum(a.grid)+"×"+arNum(a.grid)+" قطع";
+    case "math-op": return opText(a).replace("؟",arNum(opAnswer(a)));
+    case "math-compare": return (a.mode==="smaller"?"العدد الأصغر: ":"العدد الأكبر: ")
+      +arNum((a.numbers||[])[a.correct])+" من "+(a.numbers||[]).map(arNum).join("، ");
+    case "math-sort": return "الترتيب "+(a.direction==="desc"?"التنازلي":"التصاعدي")+": "
+      +sortedMathNumbers(a).map(arNum).join(" ← ");
+    case "math-count": return "عدد العناصر: "+arNum(a.count)+" "+mathItemIcon(a.item);
+    case "math-add": return "يضيف "+arNum(a.target)+" من "+mathItemIcon(a.item);
     case "word": return (a.mode==="analyze"?"تحليل":"تركيب")+" كلمة: "+a.word+" = "
       +positionalLetters(a.word).join(" + ");
     case "syllable": return (a.mode==="analyze"?"تحليل":"تركيب")+" مقاطع: "+a.word+" = "
@@ -539,6 +608,12 @@ function promptOf(a){
     ?"حلّل الكلمة إلى حروفها: المس الحروف بالترتيب"
     :"ركّب كلمة من الحروف: المس الحروف بالترتيب الصحيح";
   if(a.type==="listen")return a.question||"استمع جيداً ثم اختر الإجابة الصحيحة";
+  if(a.type==="math-op")return a.operation==="subtract"?"كم ناتج الطرح؟":"كم ناتج الجمع؟";
+  if(a.type==="math-compare")return a.mode==="smaller"?"اختر العدد الأصغر":"اختر العدد الأكبر";
+  if(a.type==="math-sort")return a.direction==="desc"
+    ?"رتّب الأعداد من الأكبر إلى الأصغر":"رتّب الأعداد من الأصغر إلى الأكبر";
+  if(a.type==="math-count")return "عدّ العناصر ثم اختر العدد الصحيح";
+  if(a.type==="math-add")return "أضف العناصر حتى يصبح عددها "+arNum(a.target);
   if(a.type==="syllable")return a.mode==="analyze"
     ?"حلّل الكلمة إلى مقاطع صوتية: المس المقاطع بالترتيب"
     :"ركّب كلمة من المقاطع: المس المقاطع بالترتيب الصحيح";
@@ -576,6 +651,67 @@ function listenFieldsHTML(){
     +'<p class="field-hint">لن يرى التلميذ هذا النص مكتوباً، سيسمعه فقط. واجعل عنوان النشاط عاماً مثل «استمع واختر ١» حتى لا يكشف الإجابة.</p>'
     +rows;
 }
+/* حقول صيغ الرياضيات: أرقام عربية بالرقعة، وتقبل الكتابة بالغربية أيضاً */
+function numFieldHTML(id,label,placeholder){
+  return '<label class="f"><span>'+label+'</span>'
+    +'<input type="text" inputmode="numeric" autocomplete="off" class="ruqaa-input math-num" data-num-input id="'+id+'" placeholder="'+placeholder+'" required></label>';
+}
+function mathPillsHTML(name,options,label){
+  return '<span style="display:block;font-weight:800;margin-bottom:7px;font-size:15px">'+label+'</span>'
+    +'<div class="mode-pills" role="radiogroup" aria-label="'+label+'">'
+    +options.map(function(o,i){
+      return '<label class="subj-pill '+(i===0?"ar":"ma")+'"><input type="radio" name="'+name+'" value="'+o[0]+'"'
+        +(i===0?" checked":"")+'>'+o[1]+'</label>';
+    }).join("")+'</div>';
+}
+function itemPillsHTML(){
+  return '<span style="display:block;font-weight:800;margin-bottom:7px;font-size:15px">اختر العنصر</span>'
+    +'<div class="item-pills" role="radiogroup" aria-label="عنصر العدّ">'
+    +MATH_ITEMS.map(function(it,i){
+      return '<label class="item-pill"><input type="radio" name="fItem" value="'+it.id+'"'
+        +(i===0?" checked":"")+' aria-label="'+it.name+'"><span aria-hidden="true">'+it.icon+'</span>'+it.name+'</label>';
+    }).join("")+'</div>';
+}
+function mathOpFieldsHTML(){
+  return mathPillsHTML("fOperation",[["add","➕ جمع"],["subtract","➖ طرح"]],"العملية")
+    +'<div class="math-num-grid">'
+    +numFieldHTML("fNum1","العدد الأول","مثال: ٧")
+    +numFieldHTML("fNum2","العدد الثاني","مثال: ٥")
+    +'</div>'
+    +'<p class="field-hint">تُولَّد الاختيارات الثلاثة تلقائياً: الناتج الصحيح وبديلان قريبان منه. '
+    +'وإن أردت بديلين من عندك اكتبهما في الحقلين التاليين. في الطرح لا يكون العدد الثاني أكبر من الأول.</p>'
+    +'<div class="math-num-grid">'
+    +'<label class="f"><span>بديل أول (اختياري)</span>'
+    +'<input type="text" inputmode="numeric" autocomplete="off" class="ruqaa-input math-num" data-num-input id="fAlt1" placeholder="اتركه فارغاً للتوليد التلقائي"></label>'
+    +'<label class="f"><span>بديل ثانٍ (اختياري)</span>'
+    +'<input type="text" inputmode="numeric" autocomplete="off" class="ruqaa-input math-num" data-num-input id="fAlt2" placeholder="اتركه فارغاً للتوليد التلقائي"></label>'
+    +'</div>';
+}
+function mathCompareFieldsHTML(){
+  return mathPillsHTML("fCompareMode",[["bigger","🔼 العدد الأكبر"],["smaller","🔽 العدد الأصغر"]],"ماذا يختار التلميذ؟")
+    +'<div class="math-num-grid three">'
+    +numFieldHTML("fCmp1","العدد الأول","مثال: ١٢")
+    +numFieldHTML("fCmp2","العدد الثاني","مثال: ٧")
+    +numFieldHTML("fCmp3","العدد الثالث","مثال: ١٥")
+    +'</div>'
+    +'<p class="field-hint">اكتب ثلاثة أعداد مختلفة، وسيضغط التلميذ العدد الأكبر أو الأصغر منها.</p>';
+}
+function mathSortFieldsHTML(){
+  return mathPillsHTML("fDirection",[["asc","⬆️ تصاعدي: من الأصغر"],["desc","⬇️ تنازلي: من الأكبر"]],"اتجاه الترتيب")
+    +'<label class="f"><span>الأعداد (٤ أو ٥ أعداد مختلفة، مفصولة بمسافة أو فاصلة)</span>'
+    +'<input type="text" inputmode="numeric" autocomplete="off" class="ruqaa-input math-num" data-num-input id="fSortNums" placeholder="مثال: ٣ ٧ ١ ٥" required></label>'
+    +'<p class="field-hint">ستظهر مبعثرة عند التلميذ، ويلمسها واحداً بعد واحد بالترتيب المطلوب، مع زرّي تراجع وإعادة.</p>';
+}
+function mathCountFieldsHTML(){
+  return itemPillsHTML()
+    +numFieldHTML("fCount","عدد العناصر (من ١ إلى ٢٠)","مثال: ٦")
+    +'<p class="field-hint">ستظهر العناصر مرتبة في صفوف، ويعدّها التلميذ ثم يختار العدد الصحيح من ثلاثة اختيارات قريبة. اجعل عنوان النشاط عاماً حتى لا يكشف العدد.</p>';
+}
+function mathAddFieldsHTML(){
+  return itemPillsHTML()
+    +numFieldHTML("fTarget","العدد المطلوب (من ١ إلى ٢٠)","مثال: ٥")
+    +'<p class="field-hint">يرى التلميذ العدد المطلوب كبيراً، ويضغط زر الإضافة ليضع عنصراً واحداً كل مرة مع عدّاد، ويقدر أن ينقص عنصراً، ثم يضغط «تم».</p>';
+}
 function renderTypePills(){
   $("typePills").innerHTML=ACTIVITY_TYPES.map(function(t,i){
     return '<label class="type-pill"><input type="radio" name="aType" value="'+t.id+'"'+(i===0?" checked":"")
@@ -587,9 +723,19 @@ function renderTypePills(){
   });
 }
 function currentType(){return checkedValue("aType")||"choice"}
+function lockSubjectForType(type){
+  /* صيغ الرياضيات مادتها الرياضيات حتماً، فلا تختلط بالعربية */
+  var ar=document.querySelector('input[name="aSubject"][value="arabic"]');
+  var ma=document.querySelector('input[name="aSubject"][value="math"]');
+  if(!ar||!ma)return;
+  if(isMathType(type)){ma.checked=true;ar.disabled=true}
+  else ar.disabled=false;
+}
 function renderTypeFields(){
   var type=currentType(), box=$("typeFields");
   $("typeFieldsTitle").textContent="سؤال: "+typeName(type);
+  lockSubjectForType(type);
+  previewAddCount=0;
   if(type==="choice"){
     box.innerHTML=optionsFieldsHTML("اكتب السؤال كما سيقرأه التلميذ","مثال: ما الكلمة التي تبدأ بحرف س؟",["سمكة","قمر","باب"]);
   }else if(type==="fill"){
@@ -627,6 +773,16 @@ function renderTypeFields(){
       +'<label class="f"><span>حروف إضافية للتشتيت (اختياري، مفصولة بمسافة)</span>'
       +'<input type="text" class="ruqaa-input" id="fExtra" placeholder="مثال: ب ر"></label>'
       +'<p class="field-hint">تحليلاً وتركيباً تظهر بطاقة كل حرف بشكله كما هو داخل الكلمة تماماً (مدرسة = مـ + ـد + ر + سـ + ـة)، ويلمسها التلميذ بالترتيب فتتصل في التركيب وتكوّن الكلمة.</p>';
+  }else if(type==="math-op"){
+    box.innerHTML=mathOpFieldsHTML();
+  }else if(type==="math-compare"){
+    box.innerHTML=mathCompareFieldsHTML();
+  }else if(type==="math-sort"){
+    box.innerHTML=mathSortFieldsHTML();
+  }else if(type==="math-count"){
+    box.innerHTML=mathCountFieldsHTML();
+  }else if(type==="math-add"){
+    box.innerHTML=mathAddFieldsHTML();
   }else if(type==="listen"){
     box.innerHTML=listenFieldsHTML();
   }else if(type==="syllable"){
@@ -637,6 +793,9 @@ function renderTypeFields(){
       +'<input type="text" class="ruqaa-input" id="fSyllables" placeholder="مثال: سَ / مَ / كَة — أو: مَدْ / رَ / سَة" required></label>'
       +'<p class="field-hint">اكتب الحركات على المقاطع كما في المنهاج، وستظهر كل بطاقة مقطع بحروفه بأشكالها داخل الكلمة (سمكة = سَـ / ـمَـ / ـكَة، ومدرسة = مَدْ / رَ / سَة)، مبعثرة عند التلميذ ليلمسها بالترتيب.</p>';
   }
+  box.querySelectorAll("[data-num-input]").forEach(function(el){
+    el.addEventListener("input",function(){toArDigitsInInput(el)});
+  });
   var testBtn=$("listenTestBtn");
   if(testBtn)testBtn.addEventListener("click",function(){
     if(!fieldVal("fSpoken")){toast("اكتب النص الذي سيُسمع أولاً");return}
@@ -648,9 +807,55 @@ function fieldVal(id){var el=$(id);return el?el.value.trim():""}
 function collectActivity(silent){
   function fail(msg){if(!silent)toast(msg);return null}
   var type=currentType();
-  var a={type:type,title:fieldVal("aTitle"),subject:checkedValue("aSubject")||"arabic",
-    points:Math.max(1,+$("aPoints").value||10)};
-  if(type==="listen"){
+  var pts=parseArInt($("aPoints").value);
+  var a={type:type,title:fieldVal("aTitle"),
+    subject:isMathType(type)?"math":(checkedValue("aSubject")||"arabic"),
+    points:isNaN(pts)?10:Math.min(100,Math.max(1,pts))};
+  if(type==="math-op"){
+    a.operation=checkedValue("fOperation")||"add";
+    a.num1=parseArInt(fieldVal("fNum1"));a.num2=parseArInt(fieldVal("fNum2"));
+    if(isNaN(a.num1)||isNaN(a.num2))return fail("اكتب العددين بالأرقام العربية أو الغربية");
+    if(a.num1>100||a.num2>100)return fail("الأعداد لصف أول: ١٠٠ كحد أقصى");
+    if(a.operation==="subtract"&&a.num2>a.num1)
+      return fail("في الطرح لا يكون العدد الثاني أكبر من الأول، حتى لا يكون الناتج سالباً");
+    var alt1=fieldVal("fAlt1"),alt2=fieldVal("fAlt2"),manual=null;
+    if(alt1||alt2){
+      var m1=parseArInt(alt1),m2=parseArInt(alt2);
+      if(isNaN(m1)||isNaN(m2))return fail("اكتب البديلين معاً أو اتركهما فارغين للتوليد التلقائي");
+      if(m1>200||m2>200||m1===m2||m1===opAnswer(a)||m2===opAnswer(a))
+        return fail("البديلان يجب أن يختلفا عن الناتج وعن بعضهما");
+      manual=[m1,m2];
+    }
+    var made=mathOptions(opAnswer(a),manual,0,a.num1+a.num2+(a.operation==="subtract"?1:0));
+    a.options=made.options;a.correct=made.correct;a.question=promptOf(a);
+  }else if(type==="math-compare"){
+    a.mode=checkedValue("fCompareMode")||"bigger";
+    a.numbers=[parseArInt(fieldVal("fCmp1")),parseArInt(fieldVal("fCmp2")),parseArInt(fieldVal("fCmp3"))];
+    if(a.numbers.some(isNaN))return fail("اكتب الأعداد الثلاثة بالأرقام العربية أو الغربية");
+    if(a.numbers.some(function(n){return n>100}))return fail("الأعداد لصف أول: ١٠٠ كحد أقصى");
+    if(new Set(a.numbers).size!==3)return fail("اكتب ثلاثة أعداد مختلفة حتى يكون الجواب واحداً");
+    var target=a.mode==="smaller"?Math.min.apply(null,a.numbers):Math.max.apply(null,a.numbers);
+    a.correct=a.numbers.indexOf(target);a.question=promptOf(a);
+  }else if(type==="math-sort"){
+    a.direction=checkedValue("fDirection")||"asc";
+    a.numbers=fieldVal("fSortNums").split(/[\s،,]+/).filter(Boolean).map(parseArInt);
+    if(a.numbers.length<4||a.numbers.length>5||a.numbers.some(isNaN))
+      return fail("اكتب ٤ أو ٥ أعداد مفصولة بمسافة أو فاصلة");
+    if(a.numbers.some(function(n){return n>100}))return fail("الأعداد لصف أول: ١٠٠ كحد أقصى");
+    if(new Set(a.numbers).size!==a.numbers.length)return fail("اكتب أعداداً مختلفة دون تكرار");
+    a.question=promptOf(a);
+  }else if(type==="math-count"){
+    a.item=checkedValue("fItem")||"apple";
+    a.count=parseArInt(fieldVal("fCount"));
+    if(isNaN(a.count)||a.count<1||a.count>20)return fail("عدد العناصر من ١ إلى ٢٠");
+    var madeC=mathOptions(a.count,null,1,a.count);
+    a.options=madeC.options;a.correct=madeC.correct;a.question=promptOf(a);
+  }else if(type==="math-add"){
+    a.item=checkedValue("fItem")||"star";
+    a.target=parseArInt(fieldVal("fTarget"));
+    if(isNaN(a.target)||a.target<1||a.target>20)return fail("العدد المطلوب من ١ إلى ٢٠");
+    a.question=promptOf(a);
+  }else if(type==="listen"){
     a.spoken=fieldVal("fSpoken");
     a.question="استمع جيداً ثم اختر الإجابة الصحيحة";
     a.options=[fieldVal("fOpt1"),fieldVal("fOpt2"),fieldVal("fOpt3")];
@@ -688,8 +893,9 @@ function collectActivity(silent){
   return a;
 }
 function chipsHTML(items){
-  return '<div class="chip-row">'+items.map(function(x){return '<span class="chip">'+esc(x)+'</span>'}).join("")+'</div>';
+  return '<div class="chip-row">'+items.map(function(x){return '<span class="chip">'+escAr(x)+'</span>'}).join("")+'</div>';
 }
+var previewAddCount=0;
 function updatePreview(){
   var box=$("activityPreview");if(!box)return;
   var a=collectActivity(true);
@@ -711,16 +917,48 @@ function updatePreview(){
     +chipsHTML(shuffled(a.pairs.map(function(p){return matchPairDisplay(p)[1]})));
   else if(a.type==="puzzle")body='<div class="pv-q">'+esc(a.question)+'</div>'
     +'<img src="'+puzzleURI(a.image)+'" alt="معاينة صورة '+puzzleImage(a.image).name+'">'
-    +'<p class="field-hint" style="margin:8px 0 0">ستُقسّم إلى '+(a.grid*a.grid)+' قطع مبعثرة يبدّلها التلميذ باللمس.</p>';
-  else if(a.type==="word")body='<div class="pv-q">'+esc(promptOf(a))+'</div>'
+    +'<p class="field-hint" style="margin:8px 0 0">ستُقسّم إلى '+arNum(a.grid*a.grid)+' قطع مبعثرة يبدّلها التلميذ باللمس.</p>';
+  else if(a.type==="word")body='<div class="pv-q">'+escAr(promptOf(a))+'</div>'
     +(a.mode==="analyze"?'<div class="pv-q">'+esc(a.word)+'</div>':"")
     +chipsHTML(shuffled(positionalLetters(a.word).concat(a.extra)));
-  else if(a.type==="syllable")body='<div class="pv-q">'+esc(promptOf(a))+'</div>'
+  else if(a.type==="syllable")body='<div class="pv-q">'+escAr(promptOf(a))+'</div>'
     +(a.mode==="analyze"?'<div class="pv-q">'+esc(a.word)+'</div>':"")
     +chipsHTML(shuffled(syllableDisplayUnits(a)));
+  else if(a.type==="math-op")body='<div class="pv-q">'+escAr(promptOf(a))+'</div>'
+    +'<div class="math-op-big" dir="rtl">'+esc(opText(a))+'</div>'
+    +chipsHTML(a.options.map(arNum));
+  else if(a.type==="math-compare")body='<div class="pv-q">'+escAr(promptOf(a))+'</div>'
+    +chipsHTML(a.numbers.map(arNum));
+  else if(a.type==="math-sort")body='<div class="pv-q">'+escAr(promptOf(a))+'</div>'
+    +chipsHTML(shuffled(a.numbers).map(arNum));
+  else if(a.type==="math-count")body='<div class="pv-q">'+escAr(promptOf(a))+'</div>'
+    +itemsHTML(a.item,a.count)+chipsHTML(a.options.map(arNum));
+  else if(a.type==="math-add"){
+    if(previewAddCount>a.target+5)previewAddCount=a.target+5;
+    body='<div class="pv-q">'+escAr(promptOf(a))+'</div>'
+      +'<div class="math-target" aria-label="العدد المطلوب">'+arNum(a.target)+'</div>'
+      +'<div class="add-zone">'+(previewAddCount
+          ?itemsHTML(a.item,previewAddCount)
+          :'<span class="placeholder">اضغط زر الإضافة لوضع العناصر هنا</span>')+'</div>'
+      +'<p class="moves-note">أضفت: '+arNum(previewAddCount)+' من '+arNum(a.target)+'</p>'
+      +'<div class="quiz-tools">'
+      +'<button type="button" class="btn green" data-preview-add>＋ أضف '+mathItemIcon(a.item)+'</button>'
+      +'<button type="button" class="btn ghost" data-preview-remove'+(previewAddCount?"":" disabled")+'>− أنقص</button>'
+      +'</div>';
+  }
   box.innerHTML=head+body;
   var pvBtn=box.querySelector("[data-preview-listen]");
   if(pvBtn)pvBtn.addEventListener("click",function(){speakArabic(a.spoken)});
+  var pvAdd=box.querySelector("[data-preview-add]");
+  if(pvAdd)pvAdd.addEventListener("click",function(){
+    if(previewAddCount<a.target+5)previewAddCount++;
+    updatePreview();
+  });
+  var pvRemove=box.querySelector("[data-preview-remove]");
+  if(pvRemove)pvRemove.addEventListener("click",function(){
+    if(previewAddCount>0)previewAddCount--;
+    updatePreview();
+  });
 }
 
 var editingId=null;
@@ -730,8 +968,24 @@ function loadActivityIntoForm(a){
   editingId=a.id;
   setRadio("aType",a.type||"choice");
   renderTypeFields();
-  setField("aTitle",a.title);setRadio("aSubject",a.subject);setField("aPoints",a.points);
-  if(a.type==="listen"){
+  setField("aTitle",a.title);setRadio("aSubject",a.subject);setField("aPoints",arNum(a.points));lockSubjectForType(a.type||"choice");
+  if(a.type==="math-op"){
+    setRadio("fOperation",a.operation);setField("fNum1",arNum(a.num1));setField("fNum2",arNum(a.num2));
+    var ds=(a.options||[]).filter(function(o,i){return i!==a.correct});
+    var auto=nearDistractors(opAnswer(a),0);
+    var manualDs=ds.length===2&&!(ds.indexOf(auto[0])!==-1&&ds.indexOf(auto[1])!==-1);
+    setField("fAlt1",manualDs?arNum(ds[0]):"");setField("fAlt2",manualDs?arNum(ds[1]):"");
+  }else if(a.type==="math-compare"){
+    setRadio("fCompareMode",a.mode);
+    setField("fCmp1",arNum(a.numbers[0]));setField("fCmp2",arNum(a.numbers[1]));setField("fCmp3",arNum(a.numbers[2]));
+  }else if(a.type==="math-sort"){
+    setRadio("fDirection",a.direction);
+    setField("fSortNums",(a.numbers||[]).map(arNum).join(" "));
+  }else if(a.type==="math-count"){
+    setRadio("fItem",a.item);setField("fCount",arNum(a.count));
+  }else if(a.type==="math-add"){
+    setRadio("fItem",a.item);setField("fTarget",arNum(a.target));
+  }else if(a.type==="listen"){
     setField("fSpoken",a.spoken);
     setField("fOpt1",a.options[0]);setField("fOpt2",a.options[1]);setField("fOpt3",a.options[2]);
     setRadio("fCorrect",a.correct);
@@ -758,10 +1012,13 @@ function cancelEditing(){
 }
 $("cancelEdit").addEventListener("click",function(){
   cancelEditing();
-  $("activityForm").reset();$("aPoints").value=10;renderTypeFields();
+  $("activityForm").reset();$("aPoints").value="١٠";renderTypeFields();
   toast("أُلغي التعديل");
 });
-$("activityForm").addEventListener("input",updatePreview);
+$("activityForm").addEventListener("input",function(e){
+  if(e.target.hasAttribute&&e.target.hasAttribute("data-num-input"))toArDigitsInInput(e.target);
+  updatePreview();
+});
 $("activityForm").addEventListener("change",updatePreview);
 $("activityForm").addEventListener("submit",async function(e){
   e.preventDefault();
@@ -787,7 +1044,7 @@ $("activityForm").addEventListener("submit",async function(e){
     }
   }catch(err){toast("تعذر حفظ النشاط، تحقق من الاتصال والصلاحيات");return}
   var keepType=a.type;
-  e.target.reset();$("aPoints").value=10;
+  e.target.reset();$("aPoints").value="١٠";
   document.querySelectorAll('input[name="aType"]').forEach(function(r){r.checked=r.value===keepType});
   renderTypeFields();
   toast(wasEditing?"حُفظ تعديل النشاط ✓":"أُضيف نشاط «"+typeName(a.type)+"»! سيراه التلاميذ عند دخولهم بحساباتهم");
@@ -850,7 +1107,7 @@ function renderStudent(){
   var mine=state.results.filter(function(r){return r.studentUid===st.uid});
   var doneIds=mine.map(function(r){return r.activityId});
   var acts=state.activities.filter(function(a){return a.subject===state.studentSubject});
-  $("studentActivityCount").textContent=acts.length+" نشاط";
+  $("studentActivityCount").textContent=arNum(acts.length)+" نشاط";
   $("studentActivityCards").innerHTML=acts.length?acts.map(function(a){
     var done=doneIds.indexOf(a.id)!==-1;
     var best=done?Math.max.apply(null,mine.filter(function(r){return r.activityId===a.id})
@@ -858,7 +1115,7 @@ function renderStudent(){
     return '<div class="activity-row"><div class="a-main">'
       +'<span class="badge type">'+typeIcon(a.type)+' '+typeName(a.type)+'</span> '
       +'<span class="badge pts">⭐⭐⭐ حتى ثلاث نجوم</span>'
-      +'<h3>'+esc(a.title)+'</h3>'
+      +'<h3>'+escAr(a.title)+'</h3>'
       +'<p>'+(done?"أحسنت! جمعت "+STAR_WORDS[best]+" في هذا النشاط، ويمكنك إعادة المحاولة لجمع المزيد."
                   :"نشاط جديد بانتظارك يا بطل!")+'</p></div>'
       +'<button class="btn play '+(a.subject==="arabic"?"green":"")+'" data-play="'+a.id+'">'
@@ -962,6 +1219,7 @@ function renderOwl(){
 function targetUnits(a){
   /* كل بطاقة حرف أو مقطع، تحليلاً وتركيباً وترتيباً، بأشكال حروفها داخل الكلمة */
   if(a.type==="order")return orderDisplayItems(a.items);
+  if(a.type==="math-sort")return sortedMathNumbers(a).map(arNum);
   if(a.type==="word")return positionalLetters(a.word);
   if(a.type==="syllable")return syllableDisplayUnits(a);
   return [];
@@ -970,9 +1228,14 @@ function startQuiz(activityId){
   if(!currentStudent())return;
   var a=activityById(activityId);if(!a)return;
   var q={activityId:activityId,mistakes:0,done:false,wrong:[],picked:[],tray:[],
-    sel:null,matched:{},fillChoice:null,pieces:[],moves:0,
-    mood:"idle",message:a.type==="listen"?"اضغط السماعة واستمع جيداً 🎧":pick(PRAISE_IDLE)};
-  if(a.type==="order"||a.type==="word"||a.type==="syllable"){
+    sel:null,matched:{},fillChoice:null,pieces:[],moves:0,added:0,optOrder:null,
+    mood:"idle",message:a.type==="listen"?"اضغط السماعة واستمع جيداً 🎧"
+      :a.type==="math-count"?"عدّ العناصر بهدوء واحداً واحداً 🍎"
+      :a.type==="math-add"?"اضغط زر الإضافة حتى تبلغ العدد المطلوب ⭐"
+      :pick(PRAISE_IDLE)};
+  if(a.type==="math-op"||a.type==="math-compare"||a.type==="math-count")
+    q.optOrder=shuffled([0,1,2]);
+  if(a.type==="order"||a.type==="word"||a.type==="syllable"||a.type==="math-sort"){
     var units=targetUnits(a).map(function(label,i){return {label:label,key:i}});
     if(a.type==="word"&&a.extra)units=units.concat(a.extra.map(function(label,i){return {label:label,key:-1-i}}));
     q.tray=shuffled(units);
@@ -1037,7 +1300,7 @@ function toolsHTML(checkLabel,checkReady){
 }
 function quizBodyHTML(a,q){
   if(a.type==="listen"){
-    return '<div class="q">'+esc(promptOf(a))+'</div>'
+    return '<div class="q">'+escAr(promptOf(a))+'</div>'
       +'<div class="listen-wrap"><button class="listen-speaker" data-listen-speak aria-label="اسمع النطق">🔊</button>'
       +'<p class="moves-note">اضغط السماعة واستمع، ويمكنك إعادة السماع كما تشاء</p></div>'
       +speechWarningHTML()
@@ -1046,8 +1309,36 @@ function quizBodyHTML(a,q){
         var cls="opt";
         if(q.done&&i===a.correct)cls+=" correct";
         else if(q.wrong.indexOf(i)!==-1)cls+=" wrong";
-        return '<button class="'+cls+'" data-opt="'+i+'"'+(q.done||q.wrong.indexOf(i)!==-1?" disabled":"")+'>'+esc(o)+'</button>';
+        return '<button class="'+cls+'" data-opt="'+i+'"'+(q.done||q.wrong.indexOf(i)!==-1?" disabled":"")+'>'+escAr(o)+'</button>';
       }).join("")+'</div>';
+  }
+  if(a.type==="math-op"||a.type==="math-compare"||a.type==="math-count"){
+    var values=a.type==="math-compare"?a.numbers:a.options;
+    var head='<div class="q">'+escAr(promptOf(a))+'</div>';
+    if(a.type==="math-op")
+      head+='<div class="math-op-big" dir="rtl" aria-label="العملية الحسابية">'+esc(opText(a))+'</div>';
+    if(a.type==="math-count")head+=itemsHTML(a.item,a.count);
+    return head+'<div class="options">'
+      +(q.optOrder||[0,1,2]).map(function(i){
+        var cls="opt math-opt";
+        if(q.done&&i===a.correct)cls+=" correct";
+        else if(q.wrong.indexOf(i)!==-1)cls+=" wrong";
+        return '<button class="'+cls+'" data-opt="'+i+'" aria-label="العدد '+arNum(values[i])+'"'
+          +(q.done||q.wrong.indexOf(i)!==-1?" disabled":"")+'>'+arNum(values[i])+'</button>';
+      }).join("")+'</div>';
+  }
+  if(a.type==="math-add"){
+    return '<div class="q">'+escAr(promptOf(a))+'</div>'
+      +'<div class="math-target" aria-label="العدد المطلوب '+arNum(a.target)+'">'+arNum(a.target)+'</div>'
+      +'<div class="add-zone" aria-live="polite">'+(q.added
+          ?itemsHTML(a.item,q.added)
+          :'<span class="placeholder">اضغط زر الإضافة لوضع العناصر هنا</span>')+'</div>'
+      +'<p class="moves-note" style="text-align:center">أضفت: '+arNum(q.added)+' من '+arNum(a.target)+'</p>'
+      +(q.done?"":'<div class="quiz-tools">'
+        +'<button class="btn green math-add-btn" data-math-add>＋ أضف '+mathItemIcon(a.item)+'</button>'
+        +'<button class="btn ghost" data-math-remove'+(q.added?"":" disabled")+'>− أنقص</button>'
+        +'<button class="btn green" data-math-check>تم ✓</button>'
+        +'</div>');
   }
   if(a.type==="choice"){
     return '<div class="q">'+esc(a.question)+'</div><div class="options">'
@@ -1055,7 +1346,7 @@ function quizBodyHTML(a,q){
         var cls="opt";
         if(q.done&&i===a.correct)cls+=" correct";
         else if(q.wrong.indexOf(i)!==-1)cls+=" wrong";
-        return '<button class="'+cls+'" data-opt="'+i+'"'+(q.done||q.wrong.indexOf(i)!==-1?" disabled":"")+'>'+esc(optionDisplay(a,o))+'</button>';
+        return '<button class="'+cls+'" data-opt="'+i+'"'+(q.done||q.wrong.indexOf(i)!==-1?" disabled":"")+'>'+escAr(optionDisplay(a,o))+'</button>';
       }).join("")+'</div>';
   }
   if(a.type==="fill"){
@@ -1068,11 +1359,11 @@ function quizBodyHTML(a,q){
           var cls="opt";
           if(q.done&&i===a.correct)cls+=" correct";
           else if(q.fillChoice===i)cls+=" correct";
-          return '<button class="'+cls+'" data-fill="'+i+'"'+(q.done?" disabled":"")+'>'+esc(optionDisplay(a,o))+'</button>';
+          return '<button class="'+cls+'" data-fill="'+i+'"'+(q.done?" disabled":"")+'>'+escAr(optionDisplay(a,o))+'</button>';
         }).join("")+'</div>'
       +(q.done?"":toolsHTML("تأكيد الإجابة ✓",q.fillChoice!==null));
   }
-  if(a.type==="order"||a.type==="word"||a.type==="syllable"){
+  if(a.type==="order"||a.type==="word"||a.type==="syllable"||a.type==="math-sort"){
     var units=targetUnits(a);
     var pickedLabels=q.picked.map(function(k){return units[k]});
     var built="";
@@ -1081,15 +1372,15 @@ function quizBodyHTML(a,q){
     else if(a.type==="syllable"&&a.mode==="compose")built='<span class="built-word">'+esc(pickedLabels.join("").replace(/ـ/g,""))+'</span>';
     else{
       var sep=a.type==="word"?' <span class="placeholder">+</span> ':a.type==="syllable"?' <span class="placeholder">/</span> ':"";
-      built=pickedLabels.map(function(l){return '<span class="built-item">'+esc(l)+'</span>'}).join(sep);
+      built=pickedLabels.map(function(l){return '<span class="built-item">'+escAr(l)+'</span>'}).join(sep);
     }
-    var head='<div class="q">'+esc(promptOf(a))+'</div>';
+    var head='<div class="q">'+escAr(promptOf(a))+'</div>';
     if((a.type==="word"||a.type==="syllable")&&a.mode==="analyze")
       head+='<div class="q" style="margin-top:-8px">'+esc(a.word)+'</div>';
     return head+'<div class="built-zone" aria-live="polite">'+built+'</div>'
       +'<div class="tile-tray">'+q.tray.map(function(t,i){
           var used=q.picked.indexOf(t.key)!==-1;
-          return '<button class="tile" data-tile="'+i+'" aria-label="'+esc(t.label.replace(/ـ/g,""))+'"'+(used||q.done?" disabled":"")+'>'+esc(t.label)+'</button>';
+          return '<button class="tile" data-tile="'+i+'" aria-label="'+esc(t.label.replace(/ـ/g,""))+'"'+(used||q.done?" disabled":"")+'>'+escAr(t.label)+'</button>';
         }).join("")+'</div>'
       +(q.done?"":toolsHTML("تأكيد الترتيب ✓",q.picked.length===units.length));
   }
@@ -1103,9 +1394,9 @@ function quizBodyHTML(a,q){
       return '<button class="match-item'+(donePair?" done":"")+(sel?" sel":"")+'" data-match-'+side+'="'+idx+'"'
         +(donePair||q.done?" disabled":"")
         +(donePair?' style="background:'+pairColors[colorIdx%4]+';border-color:'+pairColors[colorIdx%4]+'"':"")
-        +'><span class="pair-dot" aria-hidden="true"></span>'+esc(label)+'</button>';
+        +'><span class="pair-dot" aria-hidden="true"></span>'+escAr(label)+'</button>';
     }
-    return '<div class="q">'+esc(a.question)+'</div>'
+    return '<div class="q">'+escAr(a.question)+'</div>'
       +'<p class="moves-note" style="text-align:center">المس عنصراً من العمود الأول ثم ما يناسبه من العمود الثاني</p>'
       +'<div class="match-grid"><div class="match-col">'
       +a.pairs.map(function(p,i){return item("L",i,matchPairDisplay(p)[0])}).join("")
@@ -1116,17 +1407,17 @@ function quizBodyHTML(a,q){
   if(a.type==="puzzle"){
     var n=a.grid,uri=puzzleURI(a.image);
     var solved=q.pieces.every(function(p,i){return p===i});
-    return '<div class="q">'+esc(a.question)+'</div>'
+    return '<div class="q">'+escAr(a.question)+'</div>'
       +'<div class="puzzle-wrap"><img class="puzzle-ref" src="'+uri+'" alt="الصورة الكاملة: '+puzzleImage(a.image).name+'">'
       +'<div class="puzzle-grid'+(solved?" solved":"")+'" style="grid-template-columns:repeat('+n+',1fr)">'
       +q.pieces.map(function(piece,pos){
           var col=piece%n,row=Math.floor(piece/n);
           var x=n===1?0:col/(n-1)*100,y=n===1?0:row/(n-1)*100;
           return '<button class="puzzle-piece'+(q.sel===pos?" sel":"")+'" data-piece="'+pos+'"'
-            +' aria-label="قطعة صورة رقم '+(pos+1)+'"'+(q.done?" disabled":"")
+            +' aria-label="قطعة صورة رقم '+arNum(pos+1)+'"'+(q.done?" disabled":"")
             +' style="background-image:url(\''+uri+'\');background-size:'+(n*100)+'% '+(n*100)+'%;background-position:'+x+'% '+y+'%"></button>';
         }).join("")
-      +'</div><p class="moves-note">المس قطعة ثم قطعة أخرى لتبديلهما · الحركات: '+q.moves+'</p></div>'
+      +'</div><p class="moves-note">المس قطعة ثم قطعة أخرى لتبديلهما · الحركات: '+arNum(q.moves)+'</p></div>'
       +(q.done?"":'<div class="quiz-tools"><button class="btn ghost" data-tool="reset">🔄 خلط من جديد</button></div>');
   }
   return "";
@@ -1146,7 +1437,7 @@ function renderQuiz(){
   }
   box.innerHTML='<div class="quiz mood-'+q.mood+'">'+(q.mood==="celebrate"?confettiHTML():"")
     +'<div class="quiz-head"><span class="badge '+(a.subject==="arabic"?"ar":"ma")+'">'
-    +'<span class="ruqaa-inline">'+esc(a.title)+'</span> · '+subjName(a.subject)+'</span>'
+    +'<span class="ruqaa-inline">'+escAr(a.title)+'</span> · '+subjName(a.subject)+'</span>'
     +'<span class="badge type">'+typeIcon(a.type)+' '+typeName(a.type)+'</span>'
     +'<button class="btn ghost" data-quiz-back>↩ رجوع للأنشطة</button></div>'
     +quizBodyHTML(a,q)
@@ -1166,6 +1457,36 @@ function renderQuiz(){
       if(i===a.correct)finishQuiz();
       else{q.wrong.push(i);wrongTry();
         if(a.type==="listen"){q.message="قريب! اضغط السماعة واستمع مرة أخرى 🎧";renderQuiz()}}
+    });
+  });
+  box.querySelectorAll("[data-math-add]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(q.done)return;
+      if(q.added<a.target+5){
+        q.added++;q.mood="idle";
+        q.message=q.added===a.target?"وصلت إلى العدد المطلوب! اضغط «تم» ✓":"أحسنت، أكمل العدّ";
+      }else q.message="زدت كثيراً! أنقص بعض العناصر ثم اضغط «تم»";
+      renderQuiz();
+    });
+  });
+  box.querySelectorAll("[data-math-remove]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(q.done||!q.added)return;
+      q.added--;q.mood="idle";q.message="عدّ العناصر من جديد بهدوء";
+      renderQuiz();
+    });
+  });
+  box.querySelectorAll("[data-math-check]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(q.done)return;
+      if(q.added===a.target)finishQuiz();
+      else{
+        q.mistakes++;q.mood="try";
+        q.message=q.added<a.target
+          ?"قريب! العناصر أقل من المطلوب، أضف المزيد وعدّ من جديد 💪"
+          :"قريب! العناصر أكثر من المطلوب، أنقص وعدّ من جديد 💪";
+        renderQuiz();
+      }
     });
   });
   box.querySelectorAll("[data-fill]").forEach(function(b){

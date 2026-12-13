@@ -458,3 +458,35 @@ footer{text-align:center;color:#fff;font-weight:800;margin-top:8px;
 @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}
   .mascot svg,.mascot .eyes-open,.mascot .wing,.opt.wrong{animation:none!important}
   .confetti{display:none}}
+
+/* ===== صيغ الرياضيات: أرقام عربية كبيرة بخط الرقعة ===== */
+.subj-pill:has(input:disabled){opacity:.4;cursor:not-allowed}
+.math-num-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.math-num-grid.three{grid-template-columns:repeat(3,1fr)}
+.math-num{text-align:center}
+.item-pills{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr));gap:10px;margin-bottom:16px}
+.item-pill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;
+  border:2.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 6px;text-align:center;
+  font-weight:900;font-size:15px;min-height:72px;color:var(--ink)}
+.item-pill span{font-size:32px;line-height:1.25}
+.item-pill input{position:absolute;opacity:0;width:1px;height:1px}
+.item-pill:has(input:checked){background:#e3f0fd;border-color:var(--blue)}
+.item-pill:has(input:focus-visible){outline:3px solid rgba(33,150,243,.45);outline-offset:2px}
+.math-op-big{font-family:var(--ruqaa);font-size:clamp(52px,11vw,76px);font-weight:700;
+  line-height:1.7;text-align:center;color:var(--blue-dark);margin:4px 0 18px;unicode-bidi:isolate}
+.preview-box .math-op-big{font-size:clamp(44px,9vw,60px);margin-bottom:8px}
+.math-target{font-family:var(--ruqaa);font-size:clamp(64px,14vw,92px);font-weight:700;line-height:1.5;
+  text-align:center;color:var(--blue-dark);margin:2px 0 10px}
+.preview-box .math-target{font-size:64px}
+.count-items{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;align-items:center;
+  max-width:520px;margin:8px auto 18px;font-size:clamp(38px,8vw,52px);line-height:1.35}
+.add-zone{min-height:118px;border:2.5px dashed var(--line);border-radius:12px;background:var(--soft);
+  display:flex;align-items:center;justify-content:center;padding:14px;margin:10px 0}
+.add-zone .placeholder{color:var(--muted);font-weight:800;font-size:17px}
+.add-zone .count-items{margin:0}
+.math-opt{font-size:44px;font-weight:700}
+.math-add-btn{min-height:58px;font-size:19px;padding:12px 30px}
+@media(max-width:760px){
+  .math-num-grid,.math-num-grid.three{grid-template-columns:1fr}
+  .math-opt{font-size:40px}
+}
